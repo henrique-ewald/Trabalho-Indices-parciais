@@ -17,7 +17,7 @@ long long tamanhoArquivo(FILE *f) {
     return (long long)_filelengthi64(_fileno(f));
 }
 
-#define ARQ_ACESSOS        "acessos.bin"
+#define ARQ_ACESSOS "acessos.bin"
 #define ARQ_INDICE_ACESSOS "acessos.idx"
 #define INTERVALO_INDICE   1000
 #define LIMITE_ALTERACOES  5
