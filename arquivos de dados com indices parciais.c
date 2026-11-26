@@ -28,10 +28,21 @@ void reativarProduto(long long idProcurado);
 
 
 
-void mostrarProdutos(){ //mostra todos, ate na extensao
+void mostrarProdutos(){
 
     FILE *arquivo;
     Produto produto;
+
+    int limite;
+    int contador = 0;
+
+    printf("Quantos produtos deseja mostrar? ");
+    scanf("%d", &limite);
+
+    if (limite <= 0) {
+        printf("Quantidade invalida.\n");
+        return;
+    }
 
     arquivo = fopen("produtos.bin", "rb");
 
@@ -40,7 +51,8 @@ void mostrarProdutos(){ //mostra todos, ate na extensao
         return;
     }
 
-    while (fread(&produto, sizeof(Produto), 1, arquivo) == 1){
+    while (contador < limite &&
+           fread(&produto, sizeof(Produto), 1, arquivo) == 1) {
 
         if (!produtoRemovido(produto.product_id)) {
 
@@ -48,32 +60,41 @@ void mostrarProdutos(){ //mostra todos, ate na extensao
                    produto.product_id,
                    produto.category_id,
                    produto.price);
+
+            contador++;
         }
     }
 
     fclose(arquivo);
 
 
-    arquivo = fopen("produtos_extensao.bin", "rb");
+    //se ainda nao chegou no limite, procura na extensao
+    if (contador < limite) {
 
-    if (arquivo == NULL) {
-        return;
-    }
+        arquivo = fopen("produtos_extensao.bin", "rb");
 
-    while (fread(&produto, sizeof(Produto), 1, arquivo) == 1){
+        if (arquivo != NULL) {
 
-        if (!produtoRemovido(produto.product_id)) {
+            while (contador < limite &&
+                   fread(&produto, sizeof(Produto), 1, arquivo) == 1) {
 
-            printf("ID: %lld | Categoria: %lld | Preco: %.2f\n",
-                   produto.product_id,
-                   produto.category_id,
-                   produto.price);
+                if (!produtoRemovido(produto.product_id)) {
+
+                    printf("ID: %lld | Categoria: %lld | Preco: %.2f\n",
+                           produto.product_id,
+                           produto.category_id,
+                           produto.price);
+
+                    contador++;
+                }
+            }
+
+            fclose(arquivo);
         }
     }
 
-    fclose(arquivo);
+    printf("\nTotal mostrado: %d\n", contador);
 }
-
 long quantidadeProdutos(FILE *arquivo) { //criado somente para ver o tamanho do bin
 
     fseek(arquivo, 0, SEEK_END); //manda o ponteiro opara o final do arquivo
