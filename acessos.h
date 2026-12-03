@@ -6,7 +6,9 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 #include <io.h>
+#include <windows.h>
 
 void irParaByte(FILE *f, long long byte) {
     fpos_t p = (fpos_t)byte;
@@ -144,23 +146,53 @@ int separarCampos(char *linha, char *campos[], int maxCampos) {
     return n;
 }
 
+/* fopen com char* usa a pagina de codigo ANSI do Windows. Convertemos o
+   caminho digitado para UTF-16, aceitando entrada UTF-8 ou ANSI. */
+FILE *abrirCSV(const char *caminho) {
+    wchar_t caminhoWide[32768];
+    UINT paginas[3];
+    int i, n;
+
+    paginas[0] = GetConsoleCP();
+    paginas[1] = CP_UTF8;
+    paginas[2] = CP_ACP;
+
+    for (i = 0; i < 3; i++) {
+        if (paginas[i] == 0 || (i > 0 && paginas[i] == paginas[i - 1])) {
+            continue;
+        }
+        n = MultiByteToWideChar(paginas[i],
+                                paginas[i] == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0,
+                                caminho, -1, caminhoWide,
+                                (int)(sizeof(caminhoWide) / sizeof(caminhoWide[0])));
+        if (n > 0) {
+            FILE *f = _wfopen(caminhoWide, L"r");
+            if (f != NULL) {
+                return f;
+            }
+        }
+    }
+    return NULL;
+}
+
 void criarArquivoAcessos(const char *arquivoCSV, uint64_t limite) {
-    FILE *csv = fopen(arquivoCSV, "r");
-    FILE *bin = fopen(ARQ_ACESSOS, "wb");
+    FILE *csv = abrirCSV(arquivoCSV);
+    FILE *bin;
     char linha[2000];
     char *campos[9];
     Acesso a;
     uint64_t id = 0;
 
-    if (csv == NULL || bin == NULL) {
-        if (csv == NULL) {
-            printf("Erro ao abrir o CSV \"%s\" (confira o nome e se ele esta na pasta de execucao).\n", arquivoCSV);
-        }
-        if (bin == NULL) {
-            printf("Erro ao criar %s (sem permissao de escrita nesta pasta?).\n", ARQ_ACESSOS);
-        }
-        if (csv != NULL) fclose(csv);
-        if (bin != NULL) fclose(bin);
+    if (csv == NULL) {
+        printf("Erro ao abrir o CSV \"%s\" (erro %d; confira o caminho e a codificacao do nome).\n",
+               arquivoCSV, errno);
+        return;
+    }
+
+    bin = fopen(ARQ_ACESSOS, "wb");
+    if (bin == NULL) {
+        fclose(csv);
+        printf("Erro ao criar %s (sem permissao de escrita nesta pasta?).\n", ARQ_ACESSOS);
         return;
     }
 

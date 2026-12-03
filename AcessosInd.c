@@ -37,10 +37,19 @@ void mostrarAcesso(Acesso a) {
 }
 
 void menuCriar(void) {
-    char nomeCSV[200];
+    /* Caminhos completos do Windows podem ser maiores que 200 caracteres. */
+    char nomeCSV[1024];
     uint64_t limite;
 
     lerTexto("Nome do CSV (ex: 2019-Nov.csv): ", nomeCSV, sizeof(nomeCSV));
+    /* Permite colar caminhos no formato: "C:\\pasta\\arquivo.csv" */
+    {
+        size_t n = strlen(nomeCSV);
+        if (n >= 2 && nomeCSV[0] == '"' && nomeCSV[n - 1] == '"') {
+            memmove(nomeCSV, nomeCSV + 1, n - 2);
+            nomeCSV[n - 2] = '\0';
+        }
+    }
     limite = lerNumero("Quantos registros importar? (0 = todos): ");
 
     criarArquivoAcessos(nomeCSV, limite);
