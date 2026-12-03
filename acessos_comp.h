@@ -1,7 +1,6 @@
 #ifndef ACESSOS_COMP_H
 #define ACESSOS_COMP_H
 
-
 #include "acessos.h"
 #include <windows.h>
 
@@ -12,15 +11,13 @@
 #define BLOCO_REGISTROS   1000
 #define TAM_REG_CMP       33
 #define BLOCO_BYTES       (BLOCO_REGISTROS * TAM_REG_CMP)
-#define CMP_MAGIC         0x504D4341u   /* "ACMP" */
+#define CMP_MAGIC         0x504D4341u
 #define CMP_VERSAO        1u
 #define CMP_TAM_CABECALHO 16
 #define CMP_TAM_CAB_BLOCO 8
 
-/* o deslocamento do LZSS tem 16 bits: o bloco precisa caber em 64 KB */
 typedef char verifica_tamanho_do_bloco[(BLOCO_BYTES <= 65536) ? 1 : -1];
 
-/* posicoes dos campos dentro do registro compactado */
 #define CMP_OFF_ID      0
 #define CMP_OFF_TEMPO   4
 #define CMP_OFF_EVENTO  8
@@ -28,7 +25,6 @@ typedef char verifica_tamanho_do_bloco[(BLOCO_BYTES <= 65536) ? 1 : -1];
 #define CMP_OFF_USUARIO 13
 #define CMP_OFF_SESSAO  17
 
-/* nomes dos arquivos (trocados temporariamente no teste automatico) */
 char caminhoCmp[260] = ARQ_CMP_PADRAO;
 char caminhoCau[260] = ARQ_CAU_PADRAO;
 char caminhoDel[260] = ARQ_DEL_PADRAO;
@@ -53,17 +49,12 @@ uint64_t capRemovidos = 0;
 uint64_t ultimoIdCmp = 0;
 int cmpExiste = 0;
 
-/* estatisticas da ultima operacao (para os experimentos) */
 uint64_t blocosDescomprimidos = 0;
 uint64_t registrosComparadosCmp = 0;
 
 const char *motivoErroCmp = "";
 
 static const char *NOMES_EVENTO[4] = {"view", "cart", "remove_from_cart", "purchase"};
-
-/* ---------------------------------------------------------------------- */
-/* utilitarios                                                             */
-/* ---------------------------------------------------------------------- */
 
 double agoraMs(void) {
     LARGE_INTEGER freq, cont;
@@ -97,10 +88,6 @@ uint32_t ler32(const uint8_t *p) {
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-/* ---------------------------------------------------------------------- */
-/* camada 1: registro compactado                                           */
-/* ---------------------------------------------------------------------- */
-
 int diasNoMes(int ano, int mes) {
     static const int dias[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     int bissexto = (ano % 4 == 0 && ano % 100 != 0) || (ano % 400 == 0);
@@ -111,7 +98,6 @@ int diasNoMes(int ano, int mes) {
     return dias[mes - 1];
 }
 
-/* dias desde 1970-01-01 (algoritmo "days from civil") */
 int64_t diasDesdeEpoca(int ano, int mes, int dia) {
     int64_t era;
     unsigned anoEra, diaAno, diaEra;
@@ -148,7 +134,6 @@ static int doisDigitos(const char *s) {
     return (s[0] - '0') * 10 + (s[1] - '0');
 }
 
-/* "AAAA-MM-DD HH:MM:SS" -> segundos desde 1970 */
 int dataParaTempo(const char *t, uint32_t *tempo) {
     int ano, mes, dia, h, mi, s, c1, c2;
     int64_t seg;
@@ -198,7 +183,6 @@ static int valorHex(char c) {
     return -1;
 }
 
-/* UUID de 36 caracteres -> 16 bytes. Texto vazio vira 16 bytes zero. */
 int uuidParaBytes(const char *s, uint8_t *saida) {
     int i = 0, j = 0, alto, baixo;
 
@@ -249,8 +233,6 @@ void bytesParaUuid(const uint8_t *b, char *saida) {
     saida[j] = '\0';
 }
 
-/* Acesso (113 bytes) -> registro compactado de 33 bytes. Retorna 0 se o
-   registro nao cabe no formato (o motivo fica em motivoErroCmp). */
 int empacotarAcesso(const Acesso *a, uint8_t *saida) {
     char dh[24], sess[48];
     uint32_t tempo;
@@ -316,15 +298,6 @@ void desempacotarAcesso(const uint8_t *r, Acesso *a) {
     a->removido = '0';
 }
 
-/* ---------------------------------------------------------------------- */
-/* camada 2: LZSS                                                          */
-/*                                                                         */
-/* Fluxo de bits. Cada item e:                                             */
-/*   0 + byte (8 bits)                       -> literal                    */
-/*   1 + deslocamento-1 (16) + tamanho-4 (8) -> copia de ate 259 bytes que */
-/*                                              ja apareceram antes        */
-/* ---------------------------------------------------------------------- */
-
 #define LZ_MIN          4
 #define LZ_MAX          (LZ_MIN + 255)
 #define LZ_HASH_BITS    15
@@ -373,7 +346,6 @@ static uint32_t lzHash(const uint8_t *p) {
     return (v * 2654435761u) >> (32 - LZ_HASH_BITS);
 }
 
-/* comprime n bytes (n <= BLOCO_BYTES). A saida pode chegar a n*9/8 + 2 bytes. */
 size_t lzComprimir(const uint8_t *in, size_t n, uint8_t *out) {
     BitEscritor w;
     size_t i = 0, k, passo, melhorLen, melhorOff, maxLen, len;
@@ -443,7 +415,6 @@ size_t lzComprimir(const uint8_t *in, size_t n, uint8_t *out) {
     return w.pos;
 }
 
-/* descomprime ate preencher nOut bytes. Retorna 0 se os dados estiverem corrompidos. */
 int lzDescomprimir(const uint8_t *in, size_t tam, uint8_t *out, size_t nOut) {
     BitLeitor r;
     size_t o = 0, k, desloc, len;
@@ -475,10 +446,6 @@ int lzDescomprimir(const uint8_t *in, size_t tam, uint8_t *out, size_t nOut) {
     return 1;
 }
 
-/* ---------------------------------------------------------------------- */
-/* blocos no arquivo                                                       */
-/* ---------------------------------------------------------------------- */
-
 static uint8_t bufComp[2 * BLOCO_BYTES + 16];
 static uint8_t cacheRaw[BLOCO_BYTES];
 static uint64_t cacheBloco = UINT64_MAX;
@@ -487,9 +454,6 @@ void invalidarCacheCmp(void) {
     cacheBloco = UINT64_MAX;
 }
 
-/* comprime e grava um bloco (BLOCO_REGISTROS registros) na posicao atual de f.
-   Se a compressao nao compensar, grava o bloco puro (tam_comp == BLOCO_BYTES).
-   Retorna o total de bytes gravados, ou 0 em caso de erro. */
 uint64_t escreverBlocoCmp(FILE *f, const uint8_t *raw) {
     uint8_t cab[CMP_TAM_CAB_BLOCO];
     size_t tc = lzComprimir(raw, BLOCO_BYTES, bufComp);
@@ -509,7 +473,6 @@ uint64_t escreverBlocoCmp(FILE *f, const uint8_t *raw) {
     return CMP_TAM_CAB_BLOCO + tc;
 }
 
-/* le e descomprime o bloco b para raw (BLOCO_BYTES) */
 int lerBlocoCmp(FILE *f, uint64_t b, uint8_t *raw) {
     BlocoCmp *d = &dirBlocos[b];
 
@@ -532,7 +495,6 @@ int lerBlocoCmp(FILE *f, uint64_t b, uint8_t *raw) {
     return 1;
 }
 
-/* bloco b descomprimido, reaproveitando o ultimo bloco lido */
 const uint8_t *blocoCacheado(FILE *f, uint64_t b) {
     if (cacheBloco == b) {
         return cacheRaw;
@@ -565,10 +527,6 @@ int adicionarBlocoDir(uint32_t idInicial, uint64_t offset, uint32_t tamComp) {
     qtdBlocos++;
     return 1;
 }
-
-/* ---------------------------------------------------------------------- */
-/* removidos (acessos.del)                                                 */
-/* ---------------------------------------------------------------------- */
 
 int estaRemovidoCmp(uint64_t id) {
     uint64_t ini = 0, fim = qtdRemovidos, meio;
@@ -630,10 +588,6 @@ static int comparar32(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
-/* ---------------------------------------------------------------------- */
-/* carregar / criar                                                        */
-/* ---------------------------------------------------------------------- */
-
 int descarregarCauda(void);
 
 void carregarCmp(int silencioso) {
@@ -673,7 +627,6 @@ void carregarCmp(int silencioso) {
     tam = tamanhoArquivo(f);
     off = CMP_TAM_CABECALHO;
 
-    /* percorre so os cabecalhos dos blocos: monta o indice parcial em memoria */
     while ((long long)(off + CMP_TAM_CAB_BLOCO) <= tam) {
         uint8_t cb[CMP_TAM_CAB_BLOCO];
         uint32_t tc, idIni;
@@ -751,7 +704,6 @@ void carregarCmp(int silencioso) {
     }
 }
 
-/* cria acessos.cmp vazio (so com o cabecalho) se ele ainda nao existir */
 int garantirCmp(void) {
     FILE *f;
     uint8_t cab[CMP_TAM_CABECALHO];
@@ -781,10 +733,6 @@ int garantirCmp(void) {
     qtdCauda = 0;
     return 1;
 }
-
-/* ---------------------------------------------------------------------- */
-/* compactar acessos.bin -> acessos.cmp                                    */
-/* ---------------------------------------------------------------------- */
 
 void compactarArquivoAcessos(void) {
     FILE *bin = fopen(ARQ_ACESSOS, "rb");
@@ -852,7 +800,6 @@ void compactarArquivoAcessos(void) {
         }
     }
 
-    /* o que sobrou (menos de 1 bloco) fica na cauda, sem comprimir */
     cau = fopen(caminhoCau, "wb");
     if (cau != NULL) {
         if (n > 0) {
@@ -885,11 +832,6 @@ void compactarArquivoAcessos(void) {
     carregarCmp(0);
 }
 
-/* ---------------------------------------------------------------------- */
-/* leitura e busca                                                         */
-/* ---------------------------------------------------------------------- */
-
-/* registro (33 bytes) na posicao logica pos; f = acessos.cmp aberto */
 int lerRegistroPosCmp(FILE *f, uint64_t pos, uint8_t *reg) {
     uint64_t b = pos / BLOCO_REGISTROS;
     const uint8_t *raw;
@@ -910,7 +852,6 @@ int lerRegistroPosCmp(FILE *f, uint64_t pos, uint8_t *reg) {
     return 1;
 }
 
-/* busca binaria por id dentro de n registros compactados; -1 se nao achar */
 static long long buscaBinariaNoBloco(const uint8_t *arr, uint64_t n, uint64_t id) {
     long long ini = 0, fim = (long long)n - 1, meio;
     uint64_t v;
@@ -931,7 +872,6 @@ static long long buscaBinariaNoBloco(const uint8_t *arr, uint64_t n, uint64_t id
     return -1;
 }
 
-/* localiza id: cauda -> indice de blocos -> bloco. Nao olha a lista de removidos. */
 int localizarIdCmp(FILE *f, uint64_t id, uint8_t *reg, uint64_t *pos) {
     long long ini, fim, meio, achou = -1, idx;
     const uint8_t *raw;
@@ -998,11 +938,6 @@ int buscarAcessoCmp(uint64_t id, Acesso *resultado, uint64_t *pos) {
     return 1;
 }
 
-/* ---------------------------------------------------------------------- */
-/* inclusao e remocao                                                      */
-/* ---------------------------------------------------------------------- */
-
-/* a cauda encheu: comprime e acrescenta como um novo bloco no fim do arquivo */
 int descarregarCauda(void) {
     FILE *f = fopen(caminhoCmp, "ab");
     uint64_t off, w;
@@ -1028,7 +963,6 @@ int descarregarCauda(void) {
     return 1;
 }
 
-/* insere no fim (id = ultimo + 1). Devolve o id, ou 0 se falhar. */
 uint64_t inserirAcessoCmp(Acesso novo, uint64_t *posNova) {
     uint8_t reg[TAM_REG_CMP];
     FILE *f;
@@ -1067,7 +1001,6 @@ uint64_t inserirAcessoCmp(Acesso novo, uint64_t *posNova) {
     return novo.id_acesso;
 }
 
-/* remocao logica: o id entra em acessos.del */
 int removerAcessoCmp(uint64_t id, uint64_t *pos, uint64_t *usuario) {
     FILE *f = fopen(caminhoCmp, "rb");
     uint8_t reg[TAM_REG_CMP];

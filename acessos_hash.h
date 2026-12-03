@@ -1,24 +1,6 @@
 #ifndef ACESSOS_HASH_H
 #define ACESSOS_HASH_H
 
-/*
- * INDICE EM MEMORIA: TABELA HASH POR id_usuario
- *
- * id_usuario NAO e a chave de ordenacao do arquivo (que e id_acesso), e um
- * usuario aparece em varios acessos. Por isso cada chave guarda uma LISTA de
- * posicoes (numero do registro no arquivo), em ordem crescente.
- *
- * Resolucao de colisoes: ENCADEAMENTO SEPARADO. Cada balde e uma lista ligada
- * de nos; cada no e um usuario distinto e carrega o vetor de posicoes dele.
- *
- * Funcao hash: misturador de 64 bits (splitmix64) seguido de "mod m", com m
- * primo. Quando o fator de carga (usuarios / baldes) passa de 0,75 a tabela
- * dobra de tamanho (rehash).
- *
- * O hash guarda a posicao LOGICA do registro, entao nao depende de como o
- * arquivo esta armazenado (compactado ou nao).
- */
-
 #include "acessos_comp.h"
 
 #define HASH_M_INICIAL 1009
@@ -42,10 +24,6 @@ typedef struct {
 
 TabelaHash hashUsuarios;
 int hashConstruido = 0;
-
-/* ---------------------------------------------------------------------- */
-/* tabela hash                                                             */
-/* ---------------------------------------------------------------------- */
 
 uint64_t funcaoHash(uint64_t x) {
     x ^= x >> 30;
@@ -141,7 +119,6 @@ void hashRehash(TabelaHash *t) {
     t->rehashes++;
 }
 
-/* registra que o usuario id aparece na posicao pos (posicoes sempre crescentes) */
 int hashInserir(TabelaHash *t, uint64_t id, uint64_t pos) {
     NoUsuario *no;
     uint64_t idx;
@@ -280,14 +257,8 @@ void hashEstatisticas(const TabelaHash *t) {
     printf("  Memoria aproximada:        %.2f MB\n", (double)bytes / (1024.0 * 1024.0));
 }
 
-/* ---------------------------------------------------------------------- */
-/* construcao do indice a partir do arquivo compactado                     */
-/* ---------------------------------------------------------------------- */
-
 static uint8_t bufVarredura[BLOCO_BYTES];
 
-/* le o arquivo compactado do comeco ao fim (um bloco por vez) e indexa cada
-   acesso ativo por id_usuario. Devolve o tempo gasto em *tempoMs. */
 int construirHashUsuarios(TabelaHash *t, double *tempoMs) {
     FILE *f = NULL;
     uint64_t b, i, pos;
@@ -342,11 +313,6 @@ int construirHashUsuarios(TabelaHash *t, double *tempoMs) {
     return ok;
 }
 
-/* ---------------------------------------------------------------------- */
-/* consultas por id_usuario                                                */
-/* ---------------------------------------------------------------------- */
-
-/* busca exaustiva no arquivo original (le registro por registro) */
 uint64_t contarUsuarioBin(uint64_t uid, uint64_t *lidos) {
     FILE *f = fopen(ARQ_ACESSOS, "rb");
     Acesso a;
@@ -367,7 +333,6 @@ uint64_t contarUsuarioBin(uint64_t uid, uint64_t *lidos) {
     return achados;
 }
 
-/* busca exaustiva no arquivo compactado (descomprime bloco por bloco) */
 uint64_t contarUsuarioCmp(uint64_t uid, uint64_t *blocos) {
     FILE *f = NULL;
     uint64_t b, i, achados = 0;
@@ -407,8 +372,6 @@ uint64_t contarUsuarioCmp(uint64_t uid, uint64_t *blocos) {
     return achados;
 }
 
-/* consulta pelo hash: acha as posicoes e le so os registros do usuario.
-   Se maxMostrar > 0, imprime ate esse numero de acessos. */
 uint64_t consultarUsuarioHash(const TabelaHash *t, uint64_t uid, int maxMostrar,
                               uint64_t *blocos, uint64_t *comparacoes) {
     FILE *f = NULL;
@@ -452,14 +415,8 @@ uint64_t consultarUsuarioHash(const TabelaHash *t, uint64_t uid, int maxMostrar,
     return achados;
 }
 
-/* ---------------------------------------------------------------------- */
-/* operacoes medidas (para as tabelas de tempo)                            */
-/* ---------------------------------------------------------------------- */
-
 typedef uint64_t (*OperacaoMedida)(uint64_t arg, uint64_t *info);
 
-/* Executa a operacao uma vez (guardando o resultado) e, se for rapida, repete
-   ate somar ~50 ms para obter uma media confiavel. Devolve ms por execucao. */
 double medirOperacao(OperacaoMedida op, uint64_t arg, uint64_t *resultado, uint64_t *info) {
     double t0, t;
     uint64_t reps, i;
@@ -530,7 +487,6 @@ uint64_t opUsuarioHashLer(uint64_t uid, uint64_t *info) {
     return r;
 }
 
-/* garante que o hash existe (constroi se preciso) */
 int garantirHash(void) {
     double ms;
 
@@ -567,10 +523,6 @@ void menuConstruirHash(void) {
            totalRegistrosCmp(), ms);
     hashEstatisticas(&hashUsuarios);
 }
-
-/* ---------------------------------------------------------------------- */
-/* inclusao / remocao mantendo o hash atualizado                           */
-/* ---------------------------------------------------------------------- */
 
 uint64_t inserirAcessoIndexado(Acesso novo) {
     uint64_t id, pos;
@@ -619,10 +571,6 @@ int removerAcessoIndexado(uint64_t id) {
     return 1;
 }
 
-/* ---------------------------------------------------------------------- */
-/* consulta comparativa por usuario                                        */
-/* ---------------------------------------------------------------------- */
-
 void consultaUsuarioComparativa(uint64_t uid) {
     uint64_t r1 = 0, i1 = 0, r2 = 0, i2 = 0, r3 = 0, i3 = 0, r4 = 0, i4 = 0, blocos, comp;
     double t1 = -1, t2, t3, t4;
@@ -663,10 +611,6 @@ void consultaUsuarioComparativa(uint64_t uid) {
     printf("Total de acessos do usuario %" PRIu64 ": %" PRIu64 "\n", uid, r4);
 }
 
-/* ---------------------------------------------------------------------- */
-/* estatisticas                                                            */
-/* ---------------------------------------------------------------------- */
-
 void mostrarEstatisticas(void) {
     long long tb = tamanhoDoArquivo(ARQ_ACESSOS), tc = tamanhoDoArquivo(caminhoCmp);
     long long tu = tamanhoDoArquivo(caminhoCau), td = tamanhoDoArquivo(caminhoDel);
@@ -695,10 +639,6 @@ void mostrarEstatisticas(void) {
     }
 }
 
-/* ---------------------------------------------------------------------- */
-/* relatorio de desempenho (tabelas do trabalho)                           */
-/* ---------------------------------------------------------------------- */
-
 void relatorioDesempenho(void) {
     uint64_t total = totalRegistrosCmp(), ids[5], users[5], pos, r[4], inf[4], k;
     int pct[4] = {3, 35, 65, 97};
@@ -714,7 +654,6 @@ void relatorioDesempenho(void) {
     }
     printf("\n(Os tempos de busca exaustiva em arquivos grandes podem demorar.)\n");
 
-    /* 1) tamanhos e criacao do indice */
     tc = tamanhoDoArquivo(caminhoCmp);
     tu = tamanhoDoArquivo(caminhoCau);
     if (tu < 0) tu = 0;
@@ -734,7 +673,6 @@ void relatorioDesempenho(void) {
     printf("Criacao do hash por id_usuario: %.3f ms\n", ms);
     hashEstatisticas(&hashUsuarios);
 
-    /* amostras: 4 registros existentes (em pontos diferentes do arquivo) + 1 inexistente */
     if (qtdBlocos > 0) f = fopen(caminhoCmp, "rb");
     for (k = 0; k < 4; k++) {
         pos = total * (uint64_t)pct[k] / 100;
@@ -748,7 +686,6 @@ void relatorioDesempenho(void) {
     ids[4] = ultimoIdCmp + 1000;
     users[4] = 0xFFFFFFFFULL;
 
-    /* 2) busca por id_acesso (chave de ordenacao) */
     printf("\n=== TABELA 2: busca por id_acesso (tempo medio em ms / leituras) ===\n");
     printf("%-11s %-6s %-22s %-22s %-22s\n", "id_acesso", "achou",
            ".bin binaria", ".bin indice parcial", ".cmp indice de blocos");
@@ -767,7 +704,6 @@ void relatorioDesempenho(void) {
         printf("%-11" PRIu64 " %-6s %-22s %-22s %-22s\n", ids[k], r[2] ? "sim" : "nao", c1, c2, c3);
     }
 
-    /* 3) busca por id_usuario (coluna sem ordenacao) */
     printf("\n=== TABELA 3: busca por id_usuario (tempo medio em ms) ===\n");
     printf("%-11s %-9s %-14s %-14s %-14s %-14s\n", "id_usuario", "achados",
            "exaust. .bin", "exaust. .cmp", "hash localiza", "hash + leitura");
@@ -790,13 +726,6 @@ void relatorioDesempenho(void) {
     printf("\n'hash localiza' = achar a lista de posicoes; 'hash + leitura' = tambem ler/descomprimir\n");
     printf("os registros do usuario (mesmo trabalho que a busca exaustiva entrega).\n");
 }
-
-/* ---------------------------------------------------------------------- */
-/* teste automatico: inclusao/remocao x recriar o hash                     */
-/*                                                                         */
-/* Trabalha numa COPIA dos arquivos (acessos_teste.*), entao nao altera    */
-/* os dados reais nem o hash em uso.                                       */
-/* ---------------------------------------------------------------------- */
 
 int copiarArquivo(const char *origem, const char *destino) {
     FILE *a = fopen(origem, "rb"), *b;
@@ -851,7 +780,6 @@ void testeAtualizacoes(uint64_t n) {
         return;
     }
 
-    /* acessos-modelo: copias de registros existentes (usuarios reais) */
     total = totalRegistrosCmp();
     f = qtdBlocos > 0 ? fopen(caminhoCmp, "rb") : NULL;
     srand(12345);
@@ -882,7 +810,6 @@ void testeAtualizacoes(uint64_t n) {
     memset(&th2, 0, sizeof(th2));
     construirHashUsuarios(&th, &tCriar);
 
-    /* inclusoes: arquivo + hash incremental */
     for (i = 0; i < n; i++) {
         t0 = agoraMs();
         id = inserirAcessoCmp(fontes[i], &pos[i]);
@@ -896,7 +823,6 @@ void testeAtualizacoes(uint64_t n) {
     construirHashUsuarios(&th2, &tRec1);
     ok1 = hashIguais(&th, &th2);
 
-    /* remocoes dos mesmos acessos */
     for (i = 0; i < n; i++) {
         if (ids[i] == 0) continue;
         t0 = agoraMs();

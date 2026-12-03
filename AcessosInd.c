@@ -130,8 +130,6 @@ void menuRemover(void) {
     }
 }
 
-/* ---------- Trabalho II: arquivo compactado + indice hash ---------- */
-
 void menuBuscarCmp(void) {
     uint64_t id = lerNumero("id_acesso: ");
     uint64_t pos;
